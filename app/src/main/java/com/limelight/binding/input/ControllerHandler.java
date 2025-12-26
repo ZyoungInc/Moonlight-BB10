@@ -1334,10 +1334,17 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
     // Device MAY BE NULL
     private int handleRemapping(InputDeviceContext context, KeyEvent event) {
         // Don't capture the back button if configured
-        if (context.ignoreBack) {
-            if (event.getKeyCode() == KeyEvent.KEYCODE_BACK) {
-                return REMAP_IGNORE;
-            }
+        //if (context.ignoreBack) {
+        //    if (event.getKeyCode() == KeyEvent.KEYCODE_BACK) {
+        //        return REMAP_IGNORE;
+        //    }
+        //}
+// Treat MENU as Win key for non-gamepad devices
+        if (event.getKeyCode() == KeyEvent.KEYCODE_MENU &&
+                !context.hasJoystickAxes &&
+                !context.external) {
+
+            return KeyEvent.KEYCODE_META_LEFT; // 或你自己的 WIN_KEY
         }
 
         // If we know this gamepad has a share button and receive an unmapped

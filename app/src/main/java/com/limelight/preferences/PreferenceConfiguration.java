@@ -68,7 +68,7 @@ public class PreferenceConfiguration {
     private static final String GAMEPAD_MOTION_SENSORS_PREF_STRING = "checkbox_gamepad_motion_sensors";
     private static final String GAMEPAD_MOTION_FALLBACK_PREF_STRING = "checkbox_gamepad_motion_fallback";
 
-    static final String DEFAULT_RESOLUTION = "1280x720";
+    static final String DEFAULT_RESOLUTION = "720x720";
     static final String DEFAULT_FPS = "60";
     private static final boolean DEFAULT_STRETCH = false;
     private static final boolean DEFAULT_SOPS = true;
@@ -112,12 +112,12 @@ public class PreferenceConfiguration {
     public static final int FRAME_PACING_CAP_FPS = 2;
     public static final int FRAME_PACING_MAX_SMOOTHNESS = 3;
 
-    public static final String RES_360P = "640x360";
-    public static final String RES_480P = "854x480";
-    public static final String RES_720P = "1280x720";
-    public static final String RES_1080P = "1920x1080";
-    public static final String RES_1440P = "2560x1440";
-    public static final String RES_4K = "3840x2160";
+    public static final String RES_360P = "360x360";
+    public static final String RES_480P = "480x480";
+    public static final String RES_720P = "720x720";
+    public static final String RES_1080P = "1080x1080";
+    public static final String RES_1440P = "1440x1440";
+    public static final String RES_4K = "2160x2160";
     public static final String RES_NATIVE = "Native";
 
     public int width, height, fps;
@@ -155,22 +155,22 @@ public class PreferenceConfiguration {
 
     public static boolean isNativeResolution(int width, int height) {
         // It's not a native resolution if it matches an existing resolution option
-        if (width == 640 && height == 360) {
+        if (width == 360 && height == 360) {
             return false;
         }
-        else if (width == 854 && height == 480) {
+        else if (width == 480 && height == 480) {
             return false;
         }
-        else if (width == 1280 && height == 720) {
+        else if (width == 720 && height == 720) {
             return false;
         }
-        else if (width == 1920 && height == 1080) {
+        else if (width == 1080 && height == 1080) {
             return false;
         }
-        else if (width == 2560 && height == 1440) {
+        else if (width == 1440 && height == 1440) {
             return false;
         }
-        else if (width == 3840 && height == 2160) {
+        else if (width == 2160 && height == 2160) {
             return false;
         }
 
@@ -268,12 +268,12 @@ public class PreferenceConfiguration {
         // TODO: Collect some empirical data to see if these defaults make sense.
         // We're just using the values that the Shield used, as we have for years.
         int[] pixelVals = {
-            640 * 360,
-            854 * 480,
-            1280 * 720,
-            1920 * 1080,
-            2560 * 1440,
-            3840 * 2160,
+            360 * 360,
+            480 * 480,
+            720 * 720,
+            1080 * 1080,
+            1440 * 1440,
+            2160 * 2160,
             -1,
         };
         int[] factorVals = {
@@ -457,48 +457,48 @@ public class PreferenceConfiguration {
         String str = prefs.getString(LEGACY_RES_FPS_PREF_STRING, null);
         if (str != null) {
             if (str.equals("360p30")) {
-                config.width = 640;
+                config.width = 360;
                 config.height = 360;
                 config.fps = 30;
             }
             else if (str.equals("360p60")) {
-                config.width = 640;
+                config.width = 360;
                 config.height = 360;
                 config.fps = 60;
             }
             else if (str.equals("720p30")) {
-                config.width = 1280;
+                config.width = 720;
                 config.height = 720;
                 config.fps = 30;
             }
             else if (str.equals("720p60")) {
-                config.width = 1280;
+                config.width = 720;
                 config.height = 720;
                 config.fps = 60;
             }
             else if (str.equals("1080p30")) {
-                config.width = 1920;
+                config.width = 1080;
                 config.height = 1080;
                 config.fps = 30;
             }
             else if (str.equals("1080p60")) {
-                config.width = 1920;
+                config.width = 1080;
                 config.height = 1080;
                 config.fps = 60;
             }
             else if (str.equals("4K30")) {
-                config.width = 3840;
+                config.width = 2160;
                 config.height = 2160;
                 config.fps = 30;
             }
             else if (str.equals("4K60")) {
-                config.width = 3840;
+                config.width = 2160;
                 config.height = 2160;
                 config.fps = 60;
             }
             else {
                 // Should never get here
-                config.width = 1280;
+                config.width = 720;
                 config.height = 720;
                 config.fps = 60;
             }

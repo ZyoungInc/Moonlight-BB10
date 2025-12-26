@@ -270,7 +270,7 @@ public class NvConnection {
             context.connListener.displayTransientMessage("You must update GeForce Experience to stream in 4K. The stream will be 1080p.");
             
             // Lower resolution to 1080p
-            context.negotiatedWidth = 1920;
+            context.negotiatedWidth = 1080;
             context.negotiatedHeight = 1080;
         }
         else {

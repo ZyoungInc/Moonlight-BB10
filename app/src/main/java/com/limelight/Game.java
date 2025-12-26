@@ -98,9 +98,10 @@ public class Game extends Activity implements SurfaceHolder.Callback,
     private final TouchContext[] touchContextMap = new TouchContext[2];
     private long threeFingerDownTime = 0;
 
-    private static final int REFERENCE_HORIZ_RES = 1280;
+    private static final int REFERENCE_HORIZ_RES = 720;
     private static final int REFERENCE_VERT_RES = 720;
 
+    private boolean deleteDownSeen = false;
     private static final int STYLUS_DOWN_DEAD_ZONE_DELAY = 100;
     private static final int STYLUS_DOWN_DEAD_ZONE_RADIUS = 20;
 
@@ -835,7 +836,7 @@ public class Game extends Activity implements SurfaceHolder.Callback,
                 // On non-4K streams, we force the resolution to never change unless it's above
                 // 60 FPS, which may require a resolution reduction due to HDMI bandwidth limitations,
                 // or it's a native resolution stream.
-                if (prefConfig.width < 3840 && prefConfig.fps <= 60 && !isNativeResolutionStream) {
+                if (prefConfig.width < 2160 && prefConfig.fps <= 60 && !isNativeResolutionStream) {
                     if (display.getMode().getPhysicalWidth() != candidate.getPhysicalWidth() ||
                             display.getMode().getPhysicalHeight() != candidate.getPhysicalHeight()) {
                         continue;
@@ -1109,6 +1110,12 @@ public class Game extends Activity implements SurfaceHolder.Callback,
         SpinnerDialog.closeDialogs(this);
         Dialog.closeDialogs();
 
+        // 关键：如果只是切到后台/锁屏导致 onStop()，不要断流，不要 finish
+        if (!isFinishing()) {
+            return;
+        }
+
+        // 只有在真正退出 Activity（Back/finish()/系统销毁前的 finishing）时才清理
         if (virtualController != null) {
             virtualController.hide();
         }
@@ -1133,10 +1140,8 @@ public class Game extends Activity implements SurfaceHolder.Callback,
                     message = getResources().getString(R.string.conn_hardware_latency)+" "+averageDecoderLat+" ms";
                 }
 
-                // Add the video codec to the post-stream toast
                 if (message != null) {
                     message += " [";
-
                     if ((videoFormat & MoonBridge.VIDEO_FORMAT_MASK_H264) != 0) {
                         message += "H.264";
                     }
@@ -1155,14 +1160,10 @@ public class Game extends Activity implements SurfaceHolder.Callback,
                     }
 
                     message += "]";
-                }
-
-                if (message != null) {
                     Toast.makeText(this, message, Toast.LENGTH_LONG).show();
                 }
             }
 
-            // Clear the tombstone count if we terminated normally
             if (!reportedCrash && tombstonePrefs.getInt("CrashCount", 0) != 0) {
                 tombstonePrefs.edit()
                         .putInt("CrashCount", 0)
@@ -1171,7 +1172,7 @@ public class Game extends Activity implements SurfaceHolder.Callback,
             }
         }
 
-        finish();
+        // 关键：不要在这里 finish()。真正退出时系统/调用方已经触发 finish 了
     }
 
     private void setInputGrabState(boolean grab) {
@@ -1334,6 +1335,23 @@ public class Game extends Activity implements SurfaceHolder.Callback,
         return (byte) modifierFlags;
     }
 
+    private static int normalizeDeleteKeyCode(int keyCode) {
+        switch (keyCode) {
+            case KeyEvent.KEYCODE_FORWARD_DEL:
+                return KeyEvent.KEYCODE_DEL;
+
+            case KeyEvent.KEYCODE_DPAD_CENTER:
+                return KeyEvent.KEYCODE_ENTER;
+
+            case KeyEvent.KEYCODE_MENU:
+                // 把 MENU 键当成 Win / Meta 键
+                return KeyEvent.KEYCODE_META_LEFT;
+
+            default:
+                return keyCode;
+        }
+    }
+
     @Override
     public boolean onKeyDown(int keyCode, KeyEvent event) {
         return handleKeyDown(event) || super.onKeyDown(keyCode, event);
@@ -1376,8 +1394,14 @@ public class Game extends Activity implements SurfaceHolder.Callback,
 
         // Try the keyboard handler if it wasn't handled as a game controller
         if (!handled) {
-            // Let this method take duplicate key down events
-            if (handleSpecialKeys(event.getKeyCode(), true)) {
+            int normalizedCode = normalizeDeleteKeyCode(event.getKeyCode());
+
+            // ---- 这里：记录 Delete 的 DOWN ----
+            if (normalizedCode == KeyEvent.KEYCODE_DEL) {
+                deleteDownSeen = true;
+            }
+            // ----------------------------------
+            if (handleSpecialKeys(normalizedCode, true)) {
                 return true;
             }
 
@@ -1388,7 +1412,7 @@ public class Game extends Activity implements SurfaceHolder.Callback,
 
             // We'll send it as a raw key event if we have a key mapping, otherwise we'll send it
             // as UTF-8 text (if it's a printable character).
-            short translated = keyboardTranslator.translate(event.getKeyCode(), event.getDeviceId());
+            short translated = keyboardTranslator.translate(normalizedCode, event.getDeviceId());
             if (translated == 0) {
                 // Make sure it has a valid Unicode representation and it's not a dead character
                 // (which we don't support). If those are true, we can send it as UTF-8 text.
@@ -1410,7 +1434,8 @@ public class Game extends Activity implements SurfaceHolder.Callback,
             }
 
             conn.sendKeyboardInput(translated, KeyboardPacket.KEY_DOWN, getModifierState(event),
-                    keyboardTranslator.hasNormalizedMapping(event.getKeyCode(), event.getDeviceId()) ? 0 : MoonBridge.SS_KBE_FLAG_NON_NORMALIZED);
+                    keyboardTranslator.hasNormalizedMapping(normalizedCode, event.getDeviceId()) ?
+                            0 : MoonBridge.SS_KBE_FLAG_NON_NORMALIZED);
         }
 
         return true;
@@ -1456,7 +1481,11 @@ public class Game extends Activity implements SurfaceHolder.Callback,
 
         // Try the keyboard handler if it wasn't handled as a game controller
         if (!handled) {
-            if (handleSpecialKeys(event.getKeyCode(), false)) {
+            int normalizedCode = normalizeDeleteKeyCode(event.getKeyCode());
+
+
+// Modified line in handleKeyUp:
+            if (handleSpecialKeys(normalizedCode, false)) { // Use normalizedCode here too
                 return true;
             }
 
@@ -1465,16 +1494,33 @@ public class Game extends Activity implements SurfaceHolder.Callback,
                 return false;
             }
 
-            short translated = keyboardTranslator.translate(event.getKeyCode(), event.getDeviceId());
+            short translated = keyboardTranslator.translate(normalizedCode, event.getDeviceId());
             if (translated == 0) {
                 // If we sent this event as UTF-8 on key down, also report that it was handled
                 // when we get the key up event for it.
                 int unicodeChar = event.getUnicodeChar();
                 return (unicodeChar & KeyCharacterMap.COMBINING_ACCENT) == 0 && (unicodeChar & KeyCharacterMap.COMBINING_ACCENT_MASK) != 0;
             }
+            byte mods = getModifierState(event);
+            byte flags = keyboardTranslator.hasNormalizedMapping(normalizedCode, event.getDeviceId()) ? // <--- CHANGE HERE
+                    0 : MoonBridge.SS_KBE_FLAG_NON_NORMALIZED;
 
-            conn.sendKeyboardInput(translated, KeyboardPacket.KEY_UP, getModifierState(event),
-                    keyboardTranslator.hasNormalizedMapping(event.getKeyCode(), event.getDeviceId()) ? 0 : MoonBridge.SS_KBE_FLAG_NON_NORMALIZED);
+            // ====== 关键 hack 在这里 ======
+            if (normalizedCode == KeyEvent.KEYCODE_DEL) {
+                // 如果我们从来没见过这个 Delete 的 DOWN，
+                // 但现在收到 UP，说明 ROM 把 DOWN 吃了。
+                if (!deleteDownSeen) {
+                    // 先补一个 DOWN 给主机
+                    conn.sendKeyboardInput(translated, KeyboardPacket.KEY_DOWN, mods, flags);
+                }
+
+                // 不管怎样，这次 UP 之后就重置状态
+                deleteDownSeen = false;
+            }
+
+            // 正常的 KEY_UP 仍然要发
+            conn.sendKeyboardInput(translated, KeyboardPacket.KEY_UP, mods, flags);
+            // ===============================
         }
 
         return true;
@@ -2146,6 +2192,113 @@ public class Game extends Activity implements SurfaceHolder.Callback,
         // Unknown class
         return false;
     }
+    private static final float DPAD_SCROLL_UNIT = 1.0f;       // 累积到 1 触发一次
+    private static final long DPAD_SCROLL_RESET_MS = 250;     // 超过这个间隔就清空累积
+
+    private float vScrollAccum = 0f;
+    private float hScrollAccum = 0f;
+    private long lastScrollAccumTime = 0;
+
+
+    @Override
+    public boolean dispatchGenericMotionEvent(MotionEvent event) {
+        if (conn == null || !connected || !grabbedInput) {
+            return super.dispatchGenericMotionEvent(event);
+        }
+
+        if (event.getActionMasked() != MotionEvent.ACTION_SCROLL) {
+            return super.dispatchGenericMotionEvent(event);
+        }
+
+        final int source = event.getSource();
+        if (((source & InputDevice.SOURCE_CLASS_POINTER) == 0) &&
+                ((source & InputDevice.SOURCE_CLASS_POSITION) == 0) &&
+                (source != InputDevice.SOURCE_MOUSE_RELATIVE)) {
+            return super.dispatchGenericMotionEvent(event);
+        }
+
+        float v = event.getAxisValue(MotionEvent.AXIS_VSCROLL);
+        float h = event.getAxisValue(MotionEvent.AXIS_HSCROLL);
+
+        // 没有滚动量就交给系统
+        if (v == 0f && h == 0f) {
+            return super.dispatchGenericMotionEvent(event);
+        }
+
+        long now = event.getEventTime();
+
+        // 超时则清空累积，避免“停一会儿再滚一下突然触发很多次”
+        if (lastScrollAccumTime != 0 && now - lastScrollAccumTime > DPAD_SCROLL_RESET_MS) {
+            vScrollAccum = 0f;
+            hScrollAccum = 0f;
+        }
+        lastScrollAccumTime = now;
+
+        // 累积
+        vScrollAccum += v;
+        hScrollAccum += h;
+
+        boolean fired = false;
+
+        // 垂直：vAccum > 0 触发 DOWN，vAccum < 0 触发 UP（按你之前的定义）
+        while (vScrollAccum >= DPAD_SCROLL_UNIT) {
+            sendAndroidKeyTap(KeyEvent.KEYCODE_DPAD_DOWN, event.getDeviceId(), event.getMetaState());
+            vScrollAccum -= DPAD_SCROLL_UNIT;
+            fired = true;
+        }
+        while (vScrollAccum <= -DPAD_SCROLL_UNIT) {
+            sendAndroidKeyTap(KeyEvent.KEYCODE_DPAD_UP, event.getDeviceId(), event.getMetaState());
+            vScrollAccum += DPAD_SCROLL_UNIT;
+            fired = true;
+        }
+
+        // 水平：hAccum > 0 触发 RIGHT，hAccum < 0 触发 LEFT
+        while (hScrollAccum >= DPAD_SCROLL_UNIT) {
+            sendAndroidKeyTap(KeyEvent.KEYCODE_DPAD_RIGHT, event.getDeviceId(), event.getMetaState());
+            hScrollAccum -= DPAD_SCROLL_UNIT;
+            fired = true;
+        }
+        while (hScrollAccum <= -DPAD_SCROLL_UNIT) {
+            sendAndroidKeyTap(KeyEvent.KEYCODE_DPAD_LEFT, event.getDeviceId(), event.getMetaState());
+            hScrollAccum += DPAD_SCROLL_UNIT;
+            fired = true;
+        }
+
+        // 只要我们处理了滚动，就吞掉，避免本地 UI 滚动 & 避免重复分发
+        return fired || super.dispatchGenericMotionEvent(event);
+    }
+
+    private void sendAndroidKeyTap(int androidKeyCode, int deviceId, int metaState) {
+        // DPAD 一般不走 special combo，但保持一致也无妨
+        if (handleSpecialKeys(androidKeyCode, true)) {
+            handleSpecialKeys(androidKeyCode, false);
+            return;
+        }
+
+        short translated = keyboardTranslator.translate(androidKeyCode, deviceId);
+        if (translated == 0) {
+            return;
+        }
+
+        byte mods = getModifierStateFromMeta(metaState);
+        byte flags = keyboardTranslator.hasNormalizedMapping(androidKeyCode, deviceId) ?
+                0 : MoonBridge.SS_KBE_FLAG_NON_NORMALIZED;
+
+        conn.sendKeyboardInput(translated, KeyboardPacket.KEY_DOWN, mods, flags);
+        conn.sendKeyboardInput(translated, KeyboardPacket.KEY_UP,   mods, flags);
+    }
+
+    private byte getModifierStateFromMeta(int metaState) {
+        byte modifier = getModifierState(); // 你原有的全局 modifierFlags
+
+        if ((metaState & KeyEvent.META_SHIFT_ON) != 0) modifier |= KeyboardPacket.MODIFIER_SHIFT;
+        if ((metaState & KeyEvent.META_CTRL_ON)  != 0) modifier |= KeyboardPacket.MODIFIER_CTRL;
+        if ((metaState & KeyEvent.META_ALT_ON)   != 0) modifier |= KeyboardPacket.MODIFIER_ALT;
+        if ((metaState & KeyEvent.META_META_ON)  != 0) modifier |= KeyboardPacket.MODIFIER_META;
+
+        return modifier;
+    }
+
 
     @Override
     public boolean onGenericMotionEvent(MotionEvent event) {

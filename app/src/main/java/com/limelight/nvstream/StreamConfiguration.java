@@ -136,7 +136,7 @@ public class StreamConfiguration {
     private StreamConfiguration() {
         // Set default attributes
         this.app = new NvApp("Steam");
-        this.width = 1280;
+        this.width = 720;
         this.height = 720;
         this.refreshRate = 60;
         this.launchRefreshRate = 60;

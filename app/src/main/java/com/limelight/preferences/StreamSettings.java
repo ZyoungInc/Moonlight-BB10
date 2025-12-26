@@ -408,18 +408,18 @@ public class StreamSettings extends Activity {
                     // Some TVs report strange values here, so let's avoid native resolutions on a TV
                     // unless they report greater than 4K resolutions.
                     if (!getActivity().getPackageManager().hasSystemFeature(PackageManager.FEATURE_TELEVISION) ||
-                            (width > 3840 || height > 2160)) {
+                            (width > 2160 || height > 2160)) {
                         addNativeResolutionEntries(width, height, hasInsets);
                     }
 
-                    if ((width >= 3840 || height >= 2160) && maxSupportedResW < 3840) {
-                        maxSupportedResW = 3840;
+                    if ((width >= 2160 || height >= 2160) && maxSupportedResW < 2160) {
+                        maxSupportedResW = 2160;
                     }
-                    else if ((width >= 2560 || height >= 1440) && maxSupportedResW < 2560) {
-                        maxSupportedResW = 2560;
+                    else if ((width >= 1440 || height >= 1440) && maxSupportedResW < 1440) {
+                        maxSupportedResW = 1440;
                     }
-                    else if ((width >= 1920 || height >= 1080) && maxSupportedResW < 1920) {
-                        maxSupportedResW = 1920;
+                    else if ((width >= 1080 || height >= 1080) && maxSupportedResW < 1080) {
+                        maxSupportedResW = 1080;
                     }
 
                     if (candidate.getRefreshRate() > maxSupportedFps) {
@@ -440,15 +440,15 @@ public class StreamSettings extends Activity {
                     LimeLog.info("AVC supported width range: "+avcWidthRange.getLower()+" - "+avcWidthRange.getUpper());
 
                     // If 720p is not reported as supported, ignore all results from this API
-                    if (avcWidthRange.contains(1280)) {
-                        if (avcWidthRange.contains(3840) && maxSupportedResW < 3840) {
-                            maxSupportedResW = 3840;
+                    if (avcWidthRange.contains(720)) {
+                        if (avcWidthRange.contains(2160) && maxSupportedResW < 2160) {
+                            maxSupportedResW = 2160;
                         }
-                        else if (avcWidthRange.contains(1920) && maxSupportedResW < 1920) {
-                            maxSupportedResW = 1920;
+                        else if (avcWidthRange.contains(1080) && maxSupportedResW < 1080) {
+                            maxSupportedResW = 1080;
                         }
-                        else if (maxSupportedResW < 1280) {
-                            maxSupportedResW = 1280;
+                        else if (maxSupportedResW < 720) {
+                            maxSupportedResW = 720;
                         }
                     }
                 }
@@ -459,15 +459,15 @@ public class StreamSettings extends Activity {
                     LimeLog.info("HEVC supported width range: "+hevcWidthRange.getLower()+" - "+hevcWidthRange.getUpper());
 
                     // If 720p is not reported as supported, ignore all results from this API
-                    if (hevcWidthRange.contains(1280)) {
-                        if (hevcWidthRange.contains(3840) && maxSupportedResW < 3840) {
-                            maxSupportedResW = 3840;
+                    if (hevcWidthRange.contains(720)) {
+                        if (hevcWidthRange.contains(2160) && maxSupportedResW < 2160) {
+                            maxSupportedResW = 2160;
                         }
-                        else if (hevcWidthRange.contains(1920) && maxSupportedResW < 1920) {
-                            maxSupportedResW = 1920;
+                        else if (hevcWidthRange.contains(1080) && maxSupportedResW < 1080) {
+                            maxSupportedResW = 1080;
                         }
-                        else if (maxSupportedResW < 1280) {
-                            maxSupportedResW = 1280;
+                        else if (maxSupportedResW < 720) {
+                            maxSupportedResW = 720;
                         }
                     }
                 }
@@ -475,7 +475,7 @@ public class StreamSettings extends Activity {
                 LimeLog.info("Maximum resolution slot: "+maxSupportedResW);
 
                 if (maxSupportedResW != 0) {
-                    if (maxSupportedResW < 3840) {
+                    if (maxSupportedResW < 2160) {
                         // 4K is unsupported
                         removeValue(PreferenceConfiguration.RESOLUTION_PREF_STRING, PreferenceConfiguration.RES_4K, new Runnable() {
                             @Override
@@ -486,7 +486,7 @@ public class StreamSettings extends Activity {
                             }
                         });
                     }
-                    if (maxSupportedResW < 2560) {
+                    if (maxSupportedResW < 1440) {
                         // 1440p is unsupported
                         removeValue(PreferenceConfiguration.RESOLUTION_PREF_STRING, PreferenceConfiguration.RES_1440P, new Runnable() {
                             @Override
@@ -497,7 +497,7 @@ public class StreamSettings extends Activity {
                             }
                         });
                     }
-                    if (maxSupportedResW < 1920) {
+                    if (maxSupportedResW < 1080) {
                         // 1080p is unsupported
                         removeValue(PreferenceConfiguration.RESOLUTION_PREF_STRING, PreferenceConfiguration.RES_1080P, new Runnable() {
                             @Override

@@ -766,9 +766,9 @@ public class NvHTTP {
             // 360p or 480p, but it is not ideal for 1440p and other resolutions.
             // When we detect an unsupported resolution, disable SOPS unless it's under 720p.
             // FIXME: Detect support resolutions using the serverinfo response, not a hardcoded list
-            if (context.negotiatedWidth * context.negotiatedHeight > 1280 * 720 &&
-                    context.negotiatedWidth * context.negotiatedHeight != 1920 * 1080 &&
-                    context.negotiatedWidth * context.negotiatedHeight != 3840 * 2160) {
+            if (context.negotiatedWidth * context.negotiatedHeight > 720 * 720 &&
+                    context.negotiatedWidth * context.negotiatedHeight != 1080 * 1080 &&
+                    context.negotiatedWidth * context.negotiatedHeight != 2160 * 2160) {
                 LimeLog.info("Disabling SOPS due to non-standard resolution: "+context.negotiatedWidth+"x"+context.negotiatedHeight);
                 enableSops = false;
             }
